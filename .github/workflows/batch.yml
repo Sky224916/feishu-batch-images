@@ -1,0 +1,40 @@
+name: Feishu batch media
+on:
+  workflow_dispatch:
+    inputs:
+      run_tasks:
+        description: '执行待处理任务（会消耗模型额度）；false 仅检查连接'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '*/5 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: feishu-media-worker
+  cancel-in-progress: false
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+      FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+      FEISHU_APP_TOKEN: ${{ secrets.FEISHU_APP_TOKEN }}
+      IMAGE_TABLE_ID: ${{ vars.IMAGE_TABLE_ID }}
+      VIDEO_TABLE_ID: ${{ vars.VIDEO_TABLE_ID }}
+      MODEL_BASE_URL: ${{ vars.MODEL_BASE_URL }}
+      TEXT_API_KEY: ${{ secrets.TEXT_API_KEY }}
+      IMAGE_API_KEY: ${{ secrets.IMAGE_API_KEY }}
+      TEXT_MODEL: ${{ vars.TEXT_MODEL }}
+      IMAGE_MODEL: ${{ vars.IMAGE_MODEL }}
+      MAX_TASKS: '3'
+      RUN_TASKS: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tasks || github.event_name == 'schedule' && vars.AUTO_RUN == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python worker.py check
+      - run: python cloud_worker.py
